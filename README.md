@@ -64,6 +64,8 @@ The template is saved under the `pi-digest` key of `~/.pi/agent/settings.json`; 
 
 Markdown, code fences, and links are stripped before speaking, and the text is cut at a sentence boundary above 2000 characters. Spoken text is never logged; the extension logs only the backend, length, and exit code.
 
+Sessions without a session file and sessions under `subagents/` never speak: automated turns such as prompt suggestions call the same tools as a chat turn, and their summaries would play over the real answer.
+
 ## Development
 
 ```bash

@@ -24,9 +24,23 @@ export function parseCommand(args: string): TtsCommand {
   };
 }
 
-function isSubagentSession(ctx: ExtensionContext): boolean {
+/**
+ * Automated turns — prompt suggestions, background generation — run without a session file,
+ * and subagent sessions live under `subagents/`. Neither is the chat the user reads, so neither speaks.
+ */
+export function isSilentSessionFile(sessionFile: string | undefined): boolean {
+  if (!sessionFile) {
+    return true;
+  }
+
+  const silent = sessionFile.split(/[\\/]/).includes('subagents');
+
+  return silent;
+}
+
+function isSilentSession(ctx: ExtensionContext): boolean {
   const sessionFile = ctx.sessionManager.getSessionFile();
-  const value = sessionFile?.split(/[\\/]/).includes('subagents') ?? false;
+  const value = isSilentSessionFile(sessionFile);
 
   return value;
 }
@@ -45,14 +59,14 @@ export default function piTts(pi: ExtensionAPI): void {
     name: 'voice',
     label: 'Voice',
     description:
-      'Plays speech through the speaker. Root agent only; subagent calls are ignored. Call it last when work is done or human action is needed, with a concise 1–3 sentence summary. Use the user’s language, plain text, and new information only.',
+      'Plays speech through the speaker. Root agent only; subagent and automated sessions are ignored. Call it last when work is done or human action is needed, with a concise 1–3 sentence summary. Use the user’s language, plain text, and new information only.',
     parameters: Type.Object({
       text: Type.String({
         description: 'Plain-text outcome and next step in 1–3 sentences, in the user’s language.',
       }),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-      if (isSubagentSession(ctx)) {
+      if (isSilentSession(ctx)) {
         return {
           content: [],
           details: undefined,
@@ -85,7 +99,7 @@ export default function piTts(pi: ExtensionAPI): void {
 
   // Pendant emits turn_end; plain Pi also emits agent_settled.
   pi.on('turn_end', async (event, ctx) => {
-    if (isSubagentSession(ctx) || event.outcome !== 'completed') {
+    if (isSilentSession(ctx) || event.outcome !== 'completed') {
       pendingText = undefined;
 
       return;
@@ -95,7 +109,7 @@ export default function piTts(pi: ExtensionAPI): void {
   });
 
   pi.on('agent_settled', async (event, ctx) => {
-    if (isSubagentSession(ctx) || event.aborted) {
+    if (isSilentSession(ctx) || event.aborted) {
       pendingText = undefined;
 
       return;
